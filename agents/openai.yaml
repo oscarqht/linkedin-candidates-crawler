@@ -1,0 +1,4 @@
+interface:
+  display_name: "Crawl LinkedIn Candidates"
+  short_description: "Export and email Recruiter candidates."
+  default_prompt: "Crawl LinkedIn Recruiter candidates from this URL, save structured Markdown to Downloads, and email it to me."
