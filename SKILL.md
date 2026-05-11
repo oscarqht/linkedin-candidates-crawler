@@ -1,6 +1,6 @@
 ---
 name: crawl-linkedin-candidates
-description: Crawl LinkedIn Recruiter candidate search result pages into structured Markdown and email the Markdown attachment to the current Gmail user. Use when the user provides a LinkedIn Talent/Recruiter search URL and asks to crawl candidates, export candidate cards, preserve Experience/Education/Skills/Interest formatting, save the results as Markdown, or send the export by Gmail.
+description: Crawl LinkedIn Recruiter candidate search result pages into structured Markdown and email the Markdown attachment to the current Gmail user. Use when the user provides a LinkedIn Talent/Recruiter search URL such as /talent/search or /talent/hire/.../discover/recruiterSearch and asks to crawl candidates, export candidate cards, preserve Experience/Education/Skills/Interest formatting, save the results as Markdown, or send the export by Gmail.
 ---
 
 # Crawl LinkedIn Candidates
@@ -9,7 +9,7 @@ Use Chrome, not generic web browsing, because LinkedIn Recruiter requires the us
 
 ## Inputs
 
-- `sourceUrl`: required LinkedIn Recruiter/Talent candidate search URL.
+- `sourceUrl`: required LinkedIn Recruiter/Talent candidate search URL. Supports `/talent/search?...` and `/talent/hire/.../discover/recruiterSearch?...` result pages.
 - `pages`: optional maximum number of result pages to crawl. Default `5`; stop earlier when LinkedIn reaches the final result page.
 - `outputDir`: optional output folder. Default `${nodeRepl.homeDir}/Downloads`.
 
@@ -98,4 +98,5 @@ The crawler preserves page-like candidate-card grouping. For example:
 - Do not open individual candidate profile pages unless the user explicitly asks.
 - The crawler uses LinkedIn's existing `start` query parameter in 5-result increments because the result list is virtualized.
 - Treat `pages` as an upper bound. If the visible result range has no next-page control, finish the current result page and stop instead of requesting more offsets.
+- `/talent/search` pages may render result cards after the filter/sidebar shell is visible. Let the crawler retry snapshots instead of treating the first empty snapshot as final.
 - If LinkedIn shows a login, CAPTCHA, permission prompt, or other blocking interstitial, stop and hand off to the user.

@@ -15,6 +15,7 @@ It does not open individual candidate profile pages.
 ## What It Does
 
 - Uses the Codex Chrome integration so LinkedIn Recruiter can be accessed through your authenticated Chrome session.
+- Supports LinkedIn Recruiter result URLs like `/talent/search?...` and `/talent/hire/.../discover/recruiterSearch?...`.
 - Crawls up to 5 result pages by default, or fewer when the search reaches the final page.
 - Handles LinkedIn's virtualized result list by reading candidate cards in 5-result windows through the `start` query parameter.
 - Saves Markdown to the output folder, defaulting to `~/Downloads`.
@@ -84,6 +85,13 @@ Ask Codex to use the skill with a LinkedIn Recruiter search URL:
 ```text
 Use $crawl-linkedin-candidates to crawl this LinkedIn Recruiter search URL and send me the Markdown export:
 https://www.linkedin.com/talent/hire/.../discover/recruiterSearch?...&start=0
+```
+
+It also supports global Talent search URLs:
+
+```text
+Use $crawl-linkedin-candidates to crawl this LinkedIn Talent search URL and send me the Markdown export:
+https://www.linkedin.com/talent/search?...&start=0
 ```
 
 Optional parameters you can specify:

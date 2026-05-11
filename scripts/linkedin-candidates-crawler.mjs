@@ -85,11 +85,12 @@ function stripNoise(tokens, name) {
     if (!value || value === "·" || value === "," || value === "+") return false;
     if (name && (value === name || value === `Select ${name}` || value === `${name} is open to work`)) return false;
     if (value === "Enhanced by resume") return false;
-    if (value === "Hide" || value === "Save to pipeline" || value === "Save to pipeline Select pipeline stage to save to") return false;
+    if (value === "Hide" || value === "Save to pipeline" || value === "Save to pipeline Select pipeline stage to save to" || value === "Save to project") return false;
     if (/^Show all \(\d+\)( skills)?$/.test(value)) return false;
     if (value.startsWith("Show all Profile experience items")) return false;
     if (value.startsWith("Enter for more details on")) return false;
     if (value.startsWith("More actions for ") || value.startsWith("Message ") || value.startsWith("Hide 1 candidate")) return false;
+    if (/^Save .+ to a project$/.test(value)) return false;
     if (/^Profile .* row decorations$/.test(value)) return false;
     return true;
   });
@@ -169,6 +170,11 @@ function parseEntries(tokens, mode) {
   return lines.filter(Boolean);
 }
 
+function firstSectionIndexAfter(tokens, start, indexes) {
+  const candidates = indexes.filter((index) => index > start);
+  return candidates.length ? Math.min(...candidates) : tokens.length;
+}
+
 function parseCard(block, pageNumber) {
   const name = block.match(/checkbox \"Select ([^\"]+)\"/)?.[1]?.trim() || "";
   const profileUrl = block.match(/link \"[^\"]+\"\:[\s\S]*?- \/url: (https:\/\/www\.linkedin\.com\/talent\/profile\/[^\s]+)/)?.[1]?.trim() || "";
@@ -180,7 +186,8 @@ function parseCard(block, pageNumber) {
   const skillsIndex = indexOfValue(tokens, "Skills Match", Math.max(experienceIndex, educationIndex) + 1);
   const interestIndex = indexOfValue(tokens, "Interest", Math.max(skillsIndex, educationIndex, experienceIndex) + 1);
 
-  const headerValues = stripNoise(tokens.slice(linkIndex + 1, experienceIndex > 0 ? experienceIndex : tokens.length), name)
+  const headerEnd = experienceIndex > 0 ? experienceIndex : firstSectionIndexAfter(tokens, linkIndex, [educationIndex, skillsIndex, interestIndex]);
+  const headerValues = stripNoise(tokens.slice(linkIndex + 1, headerEnd), name)
     .filter((token) => !["link", "button"].includes(token.type))
     .map((token) => token.value)
     .filter((value) => value && !value.startsWith("Profile "));
@@ -200,18 +207,30 @@ function parseCard(block, pageNumber) {
 
   const profileExperienceIndex = indexOfValue(tokens, "Profile experience", experienceIndex + 1);
   const experienceTokens = stripNoise(
-    tokens.slice((profileExperienceIndex >= 0 ? profileExperienceIndex : experienceIndex) + 1, educationIndex > 0 ? educationIndex : tokens.length),
+    experienceIndex >= 0
+      ? tokens.slice(
+          (profileExperienceIndex >= 0 ? profileExperienceIndex : experienceIndex) + 1,
+          firstSectionIndexAfter(tokens, experienceIndex, [educationIndex, skillsIndex, interestIndex]),
+        )
+      : [],
     name,
   );
 
   const profileEducationIndex = indexOfValue(tokens, "Profile education", educationIndex + 1);
   const educationTokens = stripNoise(
-    tokens.slice((profileEducationIndex >= 0 ? profileEducationIndex : educationIndex) + 1, skillsIndex > 0 ? skillsIndex : tokens.length),
+    educationIndex >= 0
+      ? tokens.slice(
+          (profileEducationIndex >= 0 ? profileEducationIndex : educationIndex) + 1,
+          firstSectionIndexAfter(tokens, educationIndex, [skillsIndex, interestIndex]),
+        )
+      : [],
     name,
   );
 
-  const skillsTokens = stripNoise(tokens.slice(skillsIndex + 1, interestIndex > 0 ? interestIndex : tokens.length), name).filter((token) => !isSection(token.value));
-  const interestTokens = stripNoise(tokens.slice(interestIndex + 1), name).filter((token) => !isSection(token.value));
+  const skillsTokens = (skillsIndex >= 0 ? stripNoise(tokens.slice(skillsIndex + 1, interestIndex > 0 ? interestIndex : tokens.length), name) : []).filter(
+    (token) => !isSection(token.value),
+  );
+  const interestTokens = (interestIndex >= 0 ? stripNoise(tokens.slice(interestIndex + 1), name) : []).filter((token) => !isSection(token.value));
 
   const experienceSummary = [];
   const experienceRest = [];
@@ -263,23 +282,33 @@ async function ensureTab() {
   return globalThis.tab;
 }
 
+function delay(ms) {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
 async function crawlOffset(tab, sourceUrl, start) {
   const url = new URL(sourceUrl);
   url.searchParams.set("start", String(start));
   await tab.goto(url.toString());
   await tab.playwright.waitForLoadState({ state: "domcontentloaded", timeoutMs: 45000 });
-  await tab.playwright.waitForLoadState({ state: "networkidle", timeoutMs: 12000 }).catch(() => {});
+  await tab.playwright.waitForLoadState({ state: "networkidle", timeoutMs: 2500 }).catch(() => {});
 
   let snapshot = "";
   let cards = [];
   let range = null;
-  for (let attempt = 0; attempt < 5; attempt += 1) {
+  for (let attempt = 0; attempt < 8; attempt += 1) {
     snapshot = await tab.playwright.domSnapshot();
     cards = parseCardsFromSnapshot(snapshot, Math.floor(start / RESULT_PAGE_SIZE) + 1);
     range = snapshot.match(/Showing results ([^\n]+)/)?.[1]?.trim() || null;
-    if (cards.length >= WINDOW_SIZE && range) break;
-    await tab.cua.drag({ path: [{ x: 1434, y: 120 }, { x: 1434, y: 240 + attempt * 45 }] }).catch(() => {});
-    await tab.playwright.waitForLoadState({ state: "networkidle", timeoutMs: 6000 }).catch(() => {});
+    const rangeBounds = parseResultRange(range);
+    const expectedVisibleCards = rangeBounds ? Math.min(WINDOW_SIZE, Math.max(0, rangeBounds.end - start)) : WINDOW_SIZE;
+    if (cards.length >= expectedVisibleCards && range) break;
+    if (attempt >= 2) {
+      await tab.cua.drag({ path: [{ x: 1434, y: 120 }, { x: 1434, y: 240 + attempt * 35 }] }).catch(() => {});
+    }
+    await delay(500);
   }
 
   return {
