@@ -41,7 +41,17 @@ linkedin-recruiter-candidates-<YYYYMMDD-HHmm>.md
 
 ## Install In Codex
 
-Clone this repository and copy or symlink it into your Codex skills folder.
+The easiest way is to ask Codex to install it for you. Send this message to Codex:
+
+```text
+Install the Codex skill from https://github.com/oscarqht/linkedin-candidates-crawler
+```
+
+After Codex finishes, start a new Codex session so the skill list refreshes.
+
+### Manual Install
+
+If you prefer using the terminal, clone this repository and copy it into your Codex skills folder:
 
 ```bash
 git clone https://github.com/oscarqht/linkedin-candidates-crawler.git
